@@ -54,7 +54,8 @@ export function hostFixture(archive, send) {
     );
   }
   if (!clients.length && !defaults.length) return null;
-  assert.equal(clients.length, 1);
+  assert.ok(clients.length > 0);
+  for (const copy of clients.slice(1)) assert.deepEqual(copy, clients[0]);
   assert.equal(defaults.length, 1);
   const methods = [...clients[0], defaults[0]];
   for (const [index, method] of methods.entries()) {
@@ -75,9 +76,15 @@ export function hostFixture(archive, send) {
     method,
     params,
     trace,
-  ) => ({ method, params, trace });
-  client.send = (request, options, prewarm, retained) =>
-    send(request.method, request.params, options, { prewarm, retained });
+    requestId,
+  ) => ({ method, params, trace, requestId });
+  client.send = (request, options, prewarm, retained, signal) =>
+    send(request.method, request.params, options, {
+      prewarm,
+      retained,
+      requestId: request.requestId,
+      signal,
+    });
   client.defaultTurnConfig = {
     writeModel: async () => {
       throw new Error(

@@ -109,6 +109,20 @@ fully resolved in the local **0.6.5** build of Desktop **26.1111.21308**. This i
 user-reported interactive confirmation for that issue; the automated inference
 checks above still use an isolated localhost provider.
 
+## Hosted dispatch in Desktop 26.1120.50957
+
+The Linux bundle adds a fourth `sendRequest` parameter for cancellation and
+includes copies of the dispatcher in the host and desktop startup assets. The
+patch preserves the signal in the native sender and patches both copies when
+their request, prewarm, and extension methods match. A differing dispatcher or
+duplicate default writer still causes the patch to fail before writing.
+
+On a disposable copy of the official Linux archive, `check`, `patch`, the
+post-patch check, and `verify-upstream.mjs` passed. The harness verified that an
+extension start reaches the native sender with its original signal and request
+ID. `verify-app-server.mjs` also passed with the bundled backend and a localhost
+Responses fixture. The Electron UI and live provider traffic were not tested.
+
 ## Actual application assets
 
 Work with a disposable archive, retaining the original application untouched:

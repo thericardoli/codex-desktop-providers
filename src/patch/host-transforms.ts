@@ -76,13 +76,13 @@ export function findHostPatchEdits(source: string): PatchEdit[] {
         source.slice(method.value.body!.start + 1, method.value.body!.end - 1);
       const wrap = (
         method: MethodDefinition,
-        point: PatchEdit["point"],
+        edit: Pick<PatchEdit, "point" | "hostDispatcher">,
         replacement: string,
       ) => {
         if (!method.value.body || method.static)
-          throw new Error(`Unexpected ${point} method shape`);
+          throw new Error(`Unexpected ${edit.point} method shape`);
         edits.push({
-          point,
+          ...edit,
           edits: [
             {
               start: method.value.body.start + 1,
@@ -92,9 +92,9 @@ export function findHostPatchEdits(source: string): PatchEdit[] {
           ],
         });
       };
-      const params = (method: MethodDefinition, count: number) => {
+      const params = (method: MethodDefinition, ...counts: number[]) => {
         if (
-          method.value.params.length !== count ||
+          !counts.includes(method.value.params.length) ||
           method.value.params.some((param) => param.type !== "Identifier")
         )
           throw new Error("Unexpected hosted request method parameters");
@@ -105,7 +105,7 @@ export function findHostPatchEdits(source: string): PatchEdit[] {
         const [model, effort] = params(method, 3);
         wrap(
           method,
-          "host-defaults",
+          { point: "host-defaults" },
           `return ${BINDING}().then(runtime=>runtime.writeDefault(this.requestClient,${model},${effort},async()=>{${body(method)}}));`,
         );
       }
@@ -138,16 +138,23 @@ export function findHostPatchEdits(source: string): PatchEdit[] {
         )
       )
         throw new Error("Unexpected hosted dispatcher structure");
-      const [method, input, options] = params(request, 3);
+      // A newer client takes a cancellation signal that the native body retains
+      // through the outer method's scope.
+      const [method, input, options] = params(request, 3, 4);
+      const hostDispatcher = JSON.stringify(
+        [request, prewarm, extension].map((method) =>
+          source.slice(method.start, method.end),
+        ),
+      );
       wrap(
         request,
-        "host-request",
+        { point: "host-request", hostDispatcher },
         `return ${BINDING}().then(runtime=>runtime.intercept(this,${method},${input},${options},async(${method},${input},${options})=>{${body(request)}}));`,
       );
       const [warmInput] = params(prewarm, 2);
       wrap(
         prewarm,
-        "host-prewarm",
+        { point: "host-prewarm", hostDispatcher },
         `return ${BINDING}().then(runtime=>runtime.prewarm(this,${warmInput},async(${warmInput})=>{${body(prewarm)}}));`,
       );
     },

@@ -207,6 +207,23 @@ test("discover hosted boundaries outside a particular bundler directory", async 
   );
 });
 
+const hostedClient = hosted.slice(0, hosted.indexOf("class HostedManager"));
+const secondHostPath = ".vite/build/another.cjs";
+
+test("patch the same hosted dispatcher in both bundles", async () => {
+  await fixture(
+    { ...standard, [hostPath]: hosted, [secondHostPath]: hostedClient },
+    async (archive) => {
+      const plan = await planPatch(archive, runtime);
+      for (const path of [hostPath, secondHostPath]) {
+        const output = plan.changes.get(path)?.toString() ?? "";
+        assert.match(output, /runtime\.intercept\(/);
+        assert.match(output, /runtime\.prewarm\(/);
+      }
+    },
+  );
+});
+
 for (const [name, files, error] of [
   [
     "overlapping patch points",
@@ -224,8 +241,20 @@ for (const [name, files, error] of [
   ],
   [
     "ambiguous host request points",
-    { ...standard, [hostPath]: hosted, ".vite/build/another.cjs": hosted },
+    {
+      ...standard,
+      [hostPath]: hosted,
+      [secondHostPath]: hostedClient.replace(
+        'method !== "turn/addUserMessage"',
+        'method !== "thread/start"',
+      ),
+    },
     /host-request.*found 2/,
+  ],
+  [
+    "ambiguous host default writers",
+    { ...standard, [hostPath]: hosted, [secondHostPath]: hosted },
+    /host-defaults.*found 2/,
   ],
   [
     "missing extension dispatch boundary",

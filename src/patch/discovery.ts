@@ -65,11 +65,23 @@ export function discoverChanges(
     ...(hostPresent ? HOST_PATCH_POINTS : []),
   ]) {
     const matches = assets.flatMap((asset) =>
-      asset.edits.filter((edit) => edit.point === point).map(() => asset.path),
+      asset.edits
+        .filter((edit) => edit.point === point)
+        .map((edit) => ({
+          path: asset.path,
+          hostDispatcher: edit.hostDispatcher,
+        })),
     );
-    if (matches.length !== 1)
+    const paths = new Set(matches.map(({ path }) => path));
+    // The same dispatcher may be bundled in several host entry points.
+    const dispatcher = matches[0]?.hostDispatcher;
+    const sameDispatcher =
+      dispatcher !== undefined &&
+      paths.size === matches.length &&
+      matches.every(({ hostDispatcher }) => hostDispatcher === dispatcher);
+    if (matches.length !== 1 && !sameDispatcher)
       throw new Error(
-        `Expected exactly one ${point} patch point; found ${matches.length}${matches.length ? ` in ${matches.join(", ")}` : ""}`,
+        `Expected exactly one ${point} patch point; found ${matches.length}${matches.length ? ` in ${[...paths].join(", ")}` : ""}`,
       );
   }
   const changes = new Map<string, { source: string; output: string }>();

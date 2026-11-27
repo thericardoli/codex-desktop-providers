@@ -25,11 +25,11 @@ export const sharedWithExtension = shared.replace(
 );
 
 export const hosted = `class HostedClient {
-  async sendRequest(method, params, options) { return this.send(this.createRequest(method, params, options?.trace), options, false, method === "thread/start"); }
-  async sendAppServerExtensionRequest(...[method, envelope, options]) {
+  async sendRequest(method, params, options, signal) { return this.send(this.createRequest(method, params, options?.trace), options, false, method === "thread/start", signal); }
+  async sendAppServerExtensionRequest(...[method, envelope, options, signal]) {
     if (method !== "turn/addUserMessage") {
       const { request, ...extensions } = envelope;
-      return this.sendRequest(method, { ...request, ...extensions }, options);
+      return this.sendRequest(method, { ...request, ...extensions }, options, signal);
     }
     return this.send(this.createExtensionRequest(method, envelope, options?.trace), options, false, true);
   }

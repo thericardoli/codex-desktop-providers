@@ -38,6 +38,7 @@ interface SourceEdit {
 export interface PatchEdit {
   point: PatchPoint;
   edits: SourceEdit[];
+  hostDispatcher?: string;
 }
 
 function ast(source: string) {

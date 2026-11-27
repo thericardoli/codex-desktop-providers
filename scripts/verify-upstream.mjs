@@ -331,13 +331,19 @@ if (hosted) {
   assert.deepEqual(await hosted.setDefaultModelConfig(model, "low", null), {
     status: "okOverridden",
   });
+  const { signal } = new AbortController();
   const started = await hosted.sendAppServerExtensionRequest(
     "thread/start",
     { request: { model }, daybreakProgramPropagationEnrolled: false },
-    {},
+    { requestId: "synthetic-request" },
+    signal,
   );
   assert.equal(started.thread.modelProvider, "openrouter");
   assert.equal(hostedCalls.at(-1).params.config.model_reasoning_effort, "low");
+  if (hosted.sendRequest.length === 4) {
+    assert.equal(hostedCalls.at(-1).flags.signal, signal);
+    assert.equal(hostedCalls.at(-1).flags.requestId, "synthetic-request");
+  }
   await hosted.sendRequest(
     "turn/start",
     { threadId: started.thread.id, model },

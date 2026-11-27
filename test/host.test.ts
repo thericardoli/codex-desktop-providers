@@ -41,13 +41,16 @@ test("load the shared runtime from a CommonJS host and route native extension st
       params: JsonObject;
       prewarm: boolean;
       options: unknown;
+      signal: AbortSignal | undefined;
     }[] = [];
     client.send = async (
       request: { method: string; params: JsonObject },
       options: unknown,
       prewarm: boolean,
+      _retained: boolean,
+      signal?: AbortSignal,
     ) => {
-      calls.push({ ...request, options, prewarm });
+      calls.push({ ...request, options, prewarm, signal });
       if (request.method === "config/read")
         return {
           config: {
@@ -102,6 +105,7 @@ test("load the shared runtime from a CommonJS host and route native extension st
     );
     assert.equal(writes, 0);
     const options = { trace: {}, priority: "critical" };
+    const { signal } = new AbortController();
     const started = await client.sendAppServerExtensionRequest(
       "thread/start",
       {
@@ -109,6 +113,7 @@ test("load the shared runtime from a CommonJS host and route native extension st
         daybreakProgramPropagationEnrolled: false,
       },
       options,
+      signal,
     );
     assert.equal(started.thread.modelProvider, "custom");
     assert.deepEqual(calls.at(-1)?.params, {
@@ -118,6 +123,7 @@ test("load the shared runtime from a CommonJS host and route native extension st
       daybreakProgramPropagationEnrolled: false,
     });
     assert.equal(calls.at(-1)?.options, options);
+    assert.equal(calls.at(-1)?.signal, signal);
     await client.sendRequest("turn/start", {
       threadId: "new",
       model: "external",
@@ -152,7 +158,7 @@ test("reject hosted extension layouts that bypass the wrapped request path", () 
     () =>
       findHostPatchEdits(
         hosted.replace(
-          "this.sendRequest(method, { ...request, ...extensions }, options)",
+          "this.sendRequest(method, { ...request, ...extensions }, options, signal)",
           "this.unknown(method, request)",
         ),
       ),
